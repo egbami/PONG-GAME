@@ -131,6 +131,47 @@ button:active {
     text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
 }
 
+/* Style pour le sélecteur de mode de jeu */
+.game-mode {
+    margin: 1.5rem 0;
+    background: rgba(13, 27, 42, 0.8);
+    padding: 1rem 2rem;
+    border-radius: 10px;
+    border: 1px solid #1b4965;
+    text-align: center;
+    max-width: 300px;
+    width: 100%;
+}
+
+.game-mode h3 {
+    color: #90e0ef;
+    margin-bottom: 0.8rem;
+}
+
+.mode-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.mode-options label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    color: #caf0f8;
+    transition: color 0.2s;
+}
+
+.mode-options label:hover {
+    color: #90e0ef;
+}
+
+.mode-options input[type="radio"] {
+    cursor: pointer;
+}
+
 /* Style pour le canvas */
 canvas {
     display: block;

@@ -18,6 +18,7 @@ let score1 = 0;
 let score2 = 0;
 let gameRunning = false;
 let animationId = null;
+let gameMode = 'ia'; // 'ia' ou 'pvp'
 
 // Joueurs
 let player1 = {
@@ -68,7 +69,9 @@ window.onload = function() {
     
     // Configuration des écouteurs d'événements
     document.getElementById("start-button").addEventListener("click", startGame);
-    document.getElementById("restart-button").addEventListener("click", resetGame);
+    document.getElementById("restart-button").addEventListener("click", function() {
+        showScreen("start");
+    });
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("keyup", handleKeyUp);
     
@@ -85,10 +88,35 @@ function showScreen(screen) {
 
 // Démarrer une nouvelle partie
 function startGame() {
+    // Récupérer le mode de jeu sélectionné
+    const selectedMode = document.querySelector('input[name="gameMode"]:checked').value;
+    gameMode = selectedMode;
+    
+    // Mettre à jour les instructions de contrôle en fonction du mode
+    updateControlsInfo();
+    
     resetGame();
     showScreen("game");
     gameRunning = true;
     update();
+}
+
+// Mettre à jour les instructions de contrôle en fonction du mode de jeu
+function updateControlsInfo() {
+    const controlsInfo = document.querySelector('.controls');
+    if (gameMode === 'ia') {
+        controlsInfo.innerHTML = `
+            <h3>Contrôles :</h3>
+            <p>Joueur 1 (Gauche) : E (haut) et D (bas)</p>
+            <p>Joueur 2 (Droite) : Contrôlé par l'IA</p>
+        `;
+    } else {
+        controlsInfo.innerHTML = `
+            <h3>Contrôles :</h3>
+            <p>Joueur 1 (Gauche) : E (haut) et D (bas)</p>
+            <p>Joueur 2 (Droite) : Flèches Haut/Bas</p>
+        `;
+    }
 }
 
 // Réinitialiser le jeu
@@ -136,11 +164,44 @@ function endGame() {
     
     // Afficher l'écran de fin de partie
     showScreen("gameOver");
+    
+    // Retourner au menu après 3 secondes
+    setTimeout(() => {
+        showScreen("start");
+    }, 3000);
+}
+
+// Fonction pour l'IA qui contrôle le joueur 2
+function updateAI() {
+    if (ball.velocityX > 0) { // Si la balle se dirige vers le joueur 2
+        // Calculer la position prédite de la balle
+        let predictedY = ball.y + (ball.velocityY * (player2.x - ball.x) / Math.abs(ball.velocityX));
+        
+        // Ajuster le mouvement avec un léger délai pour un comportement plus naturel
+        const targetY = predictedY - player2.height / 2;
+        const direction = targetY > player2.y + player2.height / 2 ? 1 : -1;
+        
+        // Appliquer le mouvement avec une vitesse légèrement inférieure à celle du joueur
+        player2.velocityY = direction * (player2.speed * 0.8);
+    } else {
+        // Si la balle s'éloigne, revenir au centre
+        const center = config.boardHeight / 2 - player2.height / 2;
+        if (Math.abs(player2.y - center) > 5) { // Seulement bouger si nécessaire
+            player2.velocityY = (center > player2.y) ? player2.speed * 0.6 : -player2.speed * 0.6;
+        } else {
+            player2.velocityY = 0;
+        }
+    }
 }
 
 // Boucle de jeu principale
 function update() {
     if (!gameRunning) return;
+    
+    // Mettre à jour l'IA pour le joueur 2 uniquement en mode IA
+    if (gameMode === 'ia') {
+        updateAI();
+    }
     
     // Effacer le canvas
     context.clearRect(0, 0, config.boardWidth, config.boardHeight);
@@ -162,7 +223,9 @@ function update() {
     checkCollisions();
     
     // Continuer la boucle d'animation
-    animationId = requestAnimationFrame(update);
+    if (gameRunning) {
+        animationId = requestAnimationFrame(update);
+    }
 }
 
 // Dessiner le terrain
@@ -303,42 +366,53 @@ function checkCollisions() {
 
 // Gestion des touches enfoncées
 function handleKeyDown(e) {
-    // Joueur 1 (W/S)
-    if (e.key.toLowerCase() === 'w') {
+    // Joueur 1 (gauche) - E (haut) et D (bas)
+    if (e.key.toLowerCase() === 'e') {
         player1.velocityY = -player1.speed;
-    } else if (e.key.toLowerCase() === 's') {
+    } else if (e.key.toLowerCase() === 'd') {
         player1.velocityY = player1.speed;
     }
     
-    // Joueur 2 (Flèches)
-    if (e.key === 'ArrowUp') {
-        player2.velocityY = -player2.speed;
-    } else if (e.key === 'ArrowDown') {
-        player2.velocityY = player2.speed;
+    // En mode PvP, le joueur 2 est contrôlé par les flèches
+    if (gameMode === 'pvp') {
+        if (e.key === 'ArrowUp') {
+            player2.velocityY = -player2.speed;
+            return; // Empêcher le défilement de la page avec les flèches
+        } else if (e.key === 'ArrowDown') {
+            player2.velocityY = player2.speed;
+            return; // Empêcher le défilement de la page avec les flèches
+        }
     }
     
-    // Touche Espace pour démarrer/redémarrer
-    if (e.code === 'Space' && !gameRunning) {
-        if (startScreen.style.display === 'flex') {
-            startGame();
-        } else if (gameOverScreen.style.display === 'flex') {
-            resetGame();
-            startGame();
+    // Touche Espace pour mettre en pause/reprendre
+    if (e.code === 'Space') {
+        e.preventDefault(); // Empêcher le défilement de la page
+        if (gameRunning) {
+            gameRunning = false;
+            cancelAnimationFrame(animationId);
+        } else if (document.getElementById('game-container').style.display === 'block') {
+            gameRunning = true;
+            update();
         }
     }
 }
 
 // Gestion du relâchement des touches
 function handleKeyUp(e) {
-    // Joueur 1 (W/S)
-    if ((e.key.toLowerCase() === 'w' && player1.velocityY < 0) || 
-        (e.key.toLowerCase() === 's' && player1.velocityY > 0)) {
-        player1.velocityY = 0;
+    // Joueur 1 (gauche)
+    if (e.key.toLowerCase() === 'e' || e.key.toLowerCase() === 'd') {
+        if ((e.key.toLowerCase() === 'e' && player1.velocityY < 0) || 
+            (e.key.toLowerCase() === 'd' && player1.velocityY > 0)) {
+            player1.velocityY = 0;
+        }
     }
     
-    // Joueur 2 (Flèches)
-    if ((e.key === 'ArrowUp' && player2.velocityY < 0) || 
-        (e.key === 'ArrowDown' && player2.velocityY > 0)) {
-        player2.velocityY = 0;
+    // En mode PvP, le joueur 2 est contrôlé par les flèches
+    if (gameMode === 'pvp' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        if ((e.key === 'ArrowUp' && player2.velocityY < 0) || 
+            (e.key === 'ArrowDown' && player2.velocityY > 0)) {
+            player2.velocityY = 0;
+        }
+        e.preventDefault(); // Empêcher le défilement de la page avec les flèches
     }
 }
